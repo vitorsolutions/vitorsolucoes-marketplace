@@ -1,7 +1,7 @@
 {
   "name": "vitor-solucoes",
   "owner": { "name": "Vitor Soluções", "email": "contato@vitorsolucoes.com" },
-  "description": "Practical skills for AI coding agents: business and technical documentation, idea exploration, .NET engineering, AI tooling and agent harness setup, and security investigation.",
+  "description": "Practical skills for AI coding agents: business and technical documentation, idea exploration, .NET engineering, AI tooling and agent harness setup, security investigation, and OpenSpec companion workflows.",
   "plugins": [
     { "name": "docs", "source": "./plugins/docs", "description": "Documentation plugin — business-facing documentation generated from a source code repository, plus architecture and product design documents (ADR, PRD, TRD), each following a fixed template." },
     { "name": "ideation", "source": "./plugins/ideation", "description": "Ideation plugin — structured exploration of ideas and options before a decision is made, feeding downstream into the docs plugin's ADR/PRD skills once a direction is chosen." },
@@ -10,6 +10,7 @@
     {"name": "security", "source": "./plugins/security", "description": "Security plugin — evidence-led investigation of potentially fraudulent job offers, with passive verification, exposure triage, and offline indicator extraction."},
     { "name": "devenv", "source": "./plugins/devenv", "description": "Devenv plugin — skills that prepare the developer's local development environment. Starts with devcontainer-scaffold: create, review, or retrofit a Dev Container with Docker Compose and a cross-platform scripts/dev CLI, for .NET, Node/TypeScript, Python, and Go." },
     { "name": "ticket-engineering", "source": "./plugins/ticket-engineering", "description": "Ticket engineering plugin — skills a developer runs from inside a codebase when picking up a support ticket: triage, evidence gathering against the code, type-aware diagnosis, and a requester-facing reply draft. Agnostic to the ticket system and to the stack; read-only, with state kept in the conversation." },
-    { "name": "media", "source": "./plugins/media", "description": "Media plugin — skills that produce visual assets from inside an agent session. Starts with codex-image-generation: generate and edit raster images through the Codex CLI, using the user's own ChatGPT sign-in and configuration, with no API key." }
+    { "name": "media", "source": "./plugins/media", "description": "Media plugin — skills that produce visual assets from inside an agent session. Starts with codex-image-generation: generate and edit raster images through the Codex CLI, using the user's own ChatGPT sign-in and configuration, with no API key." },
+    { "name": "openspec", "source": "./plugins/openspec", "description": "OpenSpec plugin — complementary skills for projects that use OpenSpec, maintained independently of it. Starts with openspec-resolve-questions: interview the user to resolve the pending Open Questions of a change's design.md and record each answer in the design." }
   ]
 }

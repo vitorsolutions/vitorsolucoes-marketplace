@@ -1,0 +1,6 @@
+{
+  "name": "openspec",
+  "version": "1.0.0",
+  "description": "OpenSpec plugin — complementary skills for projects that use OpenSpec, maintained independently of it. openspec-resolve-questions interviews you to resolve the pending Open Questions of a change's design.md and records each answer in the design.",
+  "author": { "name": "Vitor Soluções", "email": "contato@vitorsolucoes.com" }
+}
