@@ -13,7 +13,7 @@ It never assumes the environment is ready. Before anything else, it checks wheth
 - Starting a brand-new ASP.NET Core Minimal API project and wanting it to follow current best practices instead of the bare template output.
 - Bootstrapping a project where the shape depends on real decisions — a database, authentication, API documentation, versioning — that should be settled before code is generated, not patched in afterward.
 
-Not the right skill for adding best practices to a project that already exists — it only creates new projects from an empty state. Also not the right choice for MVC controllers or Razor Pages, or for deciding between architectural styles in the abstract (see the brainstorm skill for that).
+Not the right skill for adding best practices to a project that already exists — it only creates new projects from an empty state. Also not the right choice for MVC applications (see `mvc-scaffold`) or Razor Pages, or for deciding between architectural styles in the abstract (see the brainstorm skill for that).
 
 ## What it guarantees
 
