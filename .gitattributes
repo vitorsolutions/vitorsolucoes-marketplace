@@ -1,0 +1,2 @@
+# Templates copied into target repositories and executed in Linux containers: keep LF on every host.
+plugins/devenv/skills/devcontainer-scaffold/assets/** text eol=lf

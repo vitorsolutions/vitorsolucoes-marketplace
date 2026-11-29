@@ -1,0 +1,15 @@
+{
+  "name": "@@DISPLAY_NAME@@",
+  "dockerComposeFile": "compose.yaml",
+  "service": "devcontainer",
+  "runServices": [@@RUN_SERVICES@@],
+  "workspaceFolder": "/workspaces/@@WORKSPACE@@",
+  "remoteUser": "@@USER_NAME@@",
+  "shutdownAction": "none",
+  "postCreateCommand": "bash scripts/dev-prepare.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [@@EXTENSIONS@@]
+    }
+  }
+}

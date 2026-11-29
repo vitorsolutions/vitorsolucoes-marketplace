@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Runs INSIDE the Dev Container. Idempotent: restores the project's tools and dependencies.
+# Called by postCreateCommand and by `./scripts/dev up`.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+# A named volume mounted over the repository tree is created owned by root; fix only the mount point.
+# Same list as MOUNT_DIRS in scripts/dev.
+OWNED_MOUNTS=(@@MOUNT_DIRS@@)
+for mount in ${OWNED_MOUNTS[@]+"${OWNED_MOUNTS[@]}"}; do
+  mkdir -p "$ROOT/$mount" 2>/dev/null || true
+  if [ "$(stat -c %u "$ROOT/$mount")" != "$(id -u)" ]; then
+    sudo /usr/bin/chown "$(id -u):$(id -g)" "$ROOT/$mount"
+  fi
+done
+
+# --- Stack-specific (see references/stacks.md) ---------------------------------------------------------------
+@@PREPARE_STEPS@@
+# -------------------------------------------------------------------------------------------------------------
+
+echo "[prepare] ok"

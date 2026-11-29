@@ -1,0 +1,25 @@
+# Development environment (Dev Container) of @@DISPLAY_NAME@@. Its own Compose project (`@@PROJECT@@`),
+# separate from any production compose file in the repository: names, volumes and containers do not collide.
+name: @@PROJECT@@
+
+services:
+# @@DB_SERVICE@@  (block from references/databases.md; remove this line if there is no database)
+
+  devcontainer:
+    build:
+      # Context limited to .devcontainer/: the Dockerfile copies no repository code (it is mounted).
+      context: .
+      dockerfile: Dockerfile
+    command: sleep infinity
+    init: true
+    # The only published port, restricted to the host loopback.
+    ports:
+      - "127.0.0.1:${@@PORT_VAR@@:-@@HOST_PORT@@}:@@APP_PORT@@"
+    environment:
+# @@APP_ENV@@  (stack and database variables, no real credentials; if empty, remove this line and "environment:")
+    volumes:
+      - ..:/workspaces/@@WORKSPACE@@
+# @@EXTRA_VOLUMES@@  (stack named volumes, e.g. "      - node_modules:/workspaces/<ws>/node_modules")
+# @@DEPENDS_ON@@  (with a database: "    depends_on:\n      db:\n        condition: service_healthy"; else remove)
+
+# @@VOLUME_DECLS@@  ("volumes:" block listing db_data and the named volumes; omit the whole block if there are none)
