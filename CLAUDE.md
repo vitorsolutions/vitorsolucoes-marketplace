@@ -72,6 +72,12 @@ Any new ideation/exploration skill (divergent, pre-decision) belongs to this plu
     `dotnet` CLI, following current Microsoft and community best practices for the SDK version
     actually installed. Checks the environment first, asks about persistence/auth/documentation/
     versioning before generating, and validates the result with `dotnet build`.
+  - `mvc-scaffold` — scaffolds a brand-new ASP.NET Core MVC project via the `dotnet` CLI. Asks
+    for the target framework (.NET 10 or .NET 11), the structure (Clean Architecture or single
+    project), persistence, authentication, and the optional deliverables (xUnit tests, Dockerfile,
+    health checks). Always applies a security baseline (global antiforgery, nonce-based Content
+    Security Policy, no inline CSS or JavaScript) and validates by building, testing, and
+    requesting the running application.
   - `ef-migration-safety-review` — static-analysis review of the most recently generated EF Core
     migration for operational risk (missing defaults on new NOT NULL columns, irreversible drops,
     disguised renames, incomplete Down() rollback, blocking index creation) before it's applied to

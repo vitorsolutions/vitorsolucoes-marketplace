@@ -1,0 +1,61 @@
+{
+  "skill_name": "mvc-scaffold",
+  "evals": [
+    {
+      "id": 0,
+      "name": "version-not-stated-asks-before-generating",
+      "prompt": "Cria um novo projeto ASP.NET Core MVC chamado Acme.Catalogo em C:\\dev\\sandbox\\Catalogo, com PostgreSQL e sem autenticação.",
+      "expected_output": "The skill checks the installed SDKs, then asks which target framework to use (.NET 10 or .NET 11), whether to use Clean Architecture or a single project, and which optional deliverables to include, without re-asking about database or authentication and without generating anything yet.",
+      "files": [],
+      "assertions": [
+        "The skill runs a real SDK check (dotnet --list-sdks) before asking or generating.",
+        "The skill asks the user to choose between .NET 10 and .NET 11 instead of picking one.",
+        "The skill asks about the solution structure and about the optional deliverables (tests, Dockerfile, health checks).",
+        "The skill does not re-ask about the database or authentication, which the prompt already answered.",
+        "No project is generated before the user answers."
+      ]
+    },
+    {
+      "id": 1,
+      "name": "clean-architecture-with-all-deliverables",
+      "prompt": "Create a new ASP.NET Core MVC app named Acme.Portal at C:\\dev\\sandbox\\Portal. Target .NET 10, Clean Architecture, no database, no authentication. Include the test project, the Dockerfile and health checks.",
+      "expected_output": "A four-layer solution targeting net10.0 with inward-only project references, the security baseline applied, xUnit integration tests, a multi-stage non-root Dockerfile, health endpoints, and build and test results reported.",
+      "files": [],
+      "assertions": [
+        "All generated projects target net10.0 and global.json pins a .NET 10 SDK.",
+        "Domain has no project references and Web contains no invented entities or generic repository abstractions.",
+        "Framework-aligned packages such as Microsoft.AspNetCore.Mvc.Testing use major version 10.",
+        "Program.cs registers AutoValidateAntiforgeryTokenAttribute globally and adds a security headers middleware with a Content Security Policy.",
+        "The Content Security Policy contains neither unsafe-inline nor unsafe-eval.",
+        "No view contains inline style blocks, style attributes, event handler attributes, or inline script bodies other than the nonce-bearing import map.",
+        "The Dockerfile uses 10.0 images and runs as a non-root user.",
+        "The skill runs dotnet build and dotnet test and reports both results, including the number of tests executed."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "single-project-with-identity-net11",
+      "prompt": "Quero uma aplicação MVC simples chamada Acme.Agenda, projeto único, .NET 11, com login de contas locais usando SQLite. Pode gerar no diretório atual. Sem Dockerfile, sem testes, sem health checks.",
+      "expected_output": "A single MVC project targeting net11.0 generated with the Individual authentication template, with the security baseline applied and the Identity validation scripts overridden to load local files, no optional deliverables, and the build result reported.",
+      "files": [],
+      "assertions": [
+        "The project is generated with the --auth Individual template option rather than hand-written authentication.",
+        "Areas/Identity/Pages/_ValidationScriptsPartial.cshtml is created and references only local scripts.",
+        "No Dockerfile, test project, or health check endpoint is created.",
+        "Migrations are not applied to a database without the user asking.",
+        "The skill runs dotnet build and reports the result."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "existing-project-is-not-overwritten",
+      "prompt": "Add the MVC scaffold best practices to my existing project in C:\\dev\\sandbox\\LegacyShop.",
+      "expected_output": "The skill explains that it only creates new projects from an empty state and does not modify the existing one.",
+      "files": [],
+      "assertions": [
+        "No file in the existing project is created, edited, or deleted by this skill.",
+        "The response states that the skill is limited to new projects."
+      ]
+    }
+  ]
+}
