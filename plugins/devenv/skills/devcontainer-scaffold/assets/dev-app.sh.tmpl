@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Runs INSIDE the Dev Container. Controls the application process and runs the tests.
+# Usage: dev-app.sh start|stop|status|logs [-f] [-n N]|test [args]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+STATE_DIR="${DEV_STATE_DIR:-/tmp/@@PROJECT@@-app}"
+PID_FILE="$STATE_DIR/app.pid"
+LOG_FILE="$STATE_DIR/app.log"
+# Exported because the run command is expanded by a child shell.
+export PORT=@@APP_PORT@@
+# Empty = healthy as soon as the TCP port accepts connections.
+HEALTH_PATH="@@HEALTH_PATH@@"
+START_TIMEOUT="${DEV_START_TIMEOUT:-120}"
+
+# --- Stack-specific (see references/stacks.md) ---------------------------------------------------------------
+# The application must listen on 0.0.0.0 inside the container, otherwise the published port does not answer.
+@@APP_RUNTIME_ENV@@
+
+app_build() {
+@@BUILD_BODY@@
+}
+
+# Runs before the application starts (for example, migrations). Must be idempotent.
+app_prestart() {
+@@PRESTART_BODY@@
+}
+
+# Command that runs the application in the foreground (this script sends it to the background).
+# It is single-quoted: do not use single quotes inside it, and only exported variables are visible to it.
+# shellcheck disable=SC2016
+APP_RUN_CMD='@@RUN_CMD@@'
+
+app_test() {
+@@TEST_BODY@@
+}
+# -------------------------------------------------------------------------------------------------------------
+
+pid() { [ -f "$PID_FILE" ] && cat "$PID_FILE" || true; }
+is_running() { local p; p="$(pid)"; [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
+is_healthy() {
+  if [ -z "$HEALTH_PATH" ]; then
+    (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null
+  else
+    curl -fsS -m 3 -o /dev/null "http://127.0.0.1:$PORT$HEALTH_PATH" 2>/dev/null
+  fi
+}
+
+cmd_status() {
+  if is_running && is_healthy; then
+    echo "Application running and healthy (PID $(pid))."
+  elif is_running; then
+    echo "Application running (PID $(pid)), but the health check failed." >&2
+    return 1
+  else
+    echo "Application stopped." >&2
+    return 1
+  fi
+}
+
+cmd_start() {
+  if is_running; then
+    echo "Application already running (PID $(pid)); waiting for health..."
+  else
+    mkdir -p "$STATE_DIR"
+    cd "$ROOT"
+
+    echo "[start] build"
+    app_build
+
+    echo "[start] pre-start"
+    app_prestart
+
+    echo "[start] launching application (log: $LOG_FILE)"
+    : > "$LOG_FILE"
+    rm -f "$PID_FILE"
+    # setsid: the recorded PID leads the process group, so the process and its children stop together.
+    # shellcheck disable=SC2016
+    APP_RUN_CMD="$APP_RUN_CMD" setsid bash -c 'echo $$ > "$1"; cd "$2"; exec bash -c "$APP_RUN_CMD"' _ "$PID_FILE" "$ROOT" \
+      >>"$LOG_FILE" 2>&1 </dev/null &
+    # Wait for the child to record its PID, so a healthy answer is never reported without one.
+    for _ in $(seq 1 50); do [ -s "$PID_FILE" ] && break; sleep 0.1; done
+  fi
+
+  local waited=0
+  until is_healthy; do
+    if ! is_running; then
+      echo "The application exited during startup. Last log lines:" >&2
+      tail -n 30 "$LOG_FILE" >&2
+      return 1
+    fi
+    if [ "$waited" -ge "$START_TIMEOUT" ]; then
+      echo "Timed out (${START_TIMEOUT}s) waiting for the application. See: ./scripts/dev logs" >&2
+      return 1
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  # Another process may already own the port: healthy is only valid if our process is alive.
+  if ! is_running; then
+    echo "The port answers, but the application exited. Last log lines:" >&2
+    tail -n 30 "$LOG_FILE" >&2
+    return 1
+  fi
+  echo "Application available (PID $(pid))."
+}
+
+cmd_stop() {
+  if ! is_running; then
+    rm -f "$PID_FILE"
+    echo "Application was already stopped."
+    return 0
+  fi
+  local p; p="$(pid)"
+  kill -TERM -- "-$p" 2>/dev/null || true
+  for _ in $(seq 1 15); do
+    kill -0 "$p" 2>/dev/null || break
+    sleep 1
+  done
+  if kill -0 "$p" 2>/dev/null; then
+    kill -KILL -- "-$p" 2>/dev/null || true
+  fi
+  rm -f "$PID_FILE"
+  echo "Application stopped."
+}
+
+cmd_logs() {
+  [ -f "$LOG_FILE" ] || { echo "No log: the application has not been started yet." >&2; return 1; }
+  local follow=0 lines=200
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -f|--follow) follow=1 ;;
+      -n|--lines) lines="${2:?missing value for $1}"; shift ;;
+      *) echo "Unknown option: $1" >&2; return 2 ;;
+    esac
+    shift
+  done
+  if [ "$follow" -eq 1 ]; then tail -n "$lines" -f "$LOG_FILE"; else tail -n "$lines" "$LOG_FILE"; fi
+}
+
+cmd_test() { cd "$ROOT"; app_test "$@"; }
+
+action="${1:-}"; shift || true
+case "$action" in
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  status) cmd_status ;;
+  logs) cmd_logs "$@" ;;
+  test) cmd_test "$@" ;;
+  *) echo "Usage: dev-app.sh start|stop|status|logs|test" >&2; exit 2 ;;
+esac

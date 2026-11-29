@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# Operational interface for the @@DISPLAY_NAME@@ development environment (Dev Container CLI + Docker Compose).
+# Linux, WSL and macOS: ./scripts/dev <command>.  Windows: ./scripts/dev.ps1 <command> (finds Git Bash and delegates here).
+set -euo pipefail
+
+# Stops MSYS/Git Bash from rewriting paths in the arguments passed to docker and devcontainer.
+export MSYS_NO_PATHCONV=1
+export MSYS2_ARG_CONV_EXCL='*'
+
+# pwd -W (Git Bash) returns a Windows-style path, which Node/devcontainer requires; elsewhere, pwd.
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && { pwd -W 2>/dev/null || pwd; })"
+COMPOSE_FILE="$ROOT/.devcontainer/compose.yaml"
+
+# --- Project configuration -----------------------------------------------------------------------------------
+PROJECT=@@PROJECT@@
+WS=/workspaces/@@WORKSPACE@@
+HOST_PORT="${@@PORT_VAR@@:-@@HOST_PORT@@}"
+APP_PORT=@@APP_PORT@@
+HAS_DB=@@HAS_DB@@
+# Named-volume mount points, relative to the repository root.
+MOUNT_DIRS=(@@MOUNT_DIRS@@)
+# -------------------------------------------------------------------------------------------------------------
+
+export COMPOSE_PROJECT_NAME="$PROJECT"
+# The Dev Container CLI writes a temporary Dockerfile outside the build context; recent Compose delegates the
+# build to Bake, which blocks that read (it would require --allow=fs.read). The classic builder does not.
+export DOCKER_CLI_HINTS=false
+export COMPOSE_BAKE=false
+export BUILDX_BAKE_ENTITLEMENTS_FS=0
+
+usage() {
+  cat <<EOF
+Usage: ./scripts/dev <command> [arguments]
+
+Commands:
+  up [--recreate]     Create/start the Dev Container (and the database, if any) and restore dependencies.
+                      Idempotent. --recreate rebuilds the container (needed after changing compose.yaml,
+                      devcontainer.json or the Dockerfile); volumes and data are kept.
+  down [-v|--volumes] [-y|--yes]
+                      Remove the containers and network of project '$PROJECT'; volumes are kept.
+                      With --volumes, also remove the volumes (INCLUDES database data) and the local image.
+                      Asks for confirmation; without a TTY it requires --yes.
+  start               Build, run the pre-start step and launch the application in the background. Returns when
+                      the health check answers (timeout: DEV_START_TIMEOUT, default 120s). Never duplicates it.
+  stop                Stop the application. Containers and volumes are kept.
+  status              Exit 0 only if the application is running and healthy.
+  test [args]         Run the tests inside the container; extra arguments go to the test runner.
+                      Propagates the exit code.
+  exec <command...>   Run a command in the Dev Container.
+  shell               Open an interactive shell in the Dev Container.
+  logs [app|db] [-f] [-n N]
+                      Application log (default) or database log, if any. -f follows until Ctrl+C.
+@@CUSTOM_USAGE@@
+  -h, --help          This help.
+
+Requirements: Docker (daemon running), Dev Container CLI (npm i -g @devcontainers/cli) and Bash.
+Application on the host: http://localhost:$HOST_PORT (change with @@PORT_VAR@@; published on loopback only).
+Every command except 'shell' works non-interactively and does not depend on the current directory.
+EOF
+}
+
+die() { echo "error: $*" >&2; exit 1; }
+
+need_tools() {
+  command -v docker >/dev/null 2>&1 || die "docker not found in PATH."
+  docker info >/dev/null 2>&1 || die "the Docker daemon is not reachable. Start Docker and try again."
+  command -v devcontainer >/dev/null 2>&1 || die "Dev Container CLI not found. Install it with: npm i -g @devcontainers/cli"
+}
+
+# Requires a running environment, so that test/start/logs never create containers as a side effect.
+need_running() {
+  need_tools
+  local id
+  id="$(docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=devcontainer")"
+  [ -n "$id" ] || die "the environment is not running. Run: ./scripts/dev up"
+}
+
+dc_exec() { devcontainer exec --workspace-folder "$ROOT" "$@"; }
+
+# Asks Compose for the port actually published, which may come from .devcontainer/.env.
+published_url() {
+  local addr
+  addr="$(docker compose -p "$PROJECT" -f "$COMPOSE_FILE" port devcontainer "$APP_PORT" 2>/dev/null)" || addr=""
+  local port="${addr##*:}"
+  echo "http://localhost:${port:-$HOST_PORT}"
+}
+
+cmd_up() {
+  need_tools
+  # Create volume mount points as the host user (avoids root-owned directories on Linux).
+  local d
+  for d in ${MOUNT_DIRS[@]+"${MOUNT_DIRS[@]}"}; do mkdir -p "$ROOT/$d"; done
+  local extra=()
+  case "${1:-}" in --recreate) extra+=(--remove-existing-container) ;; "") ;; *) die "unknown option: $1" ;; esac
+  echo "[up] devcontainer up"
+  local out
+  out="$(devcontainer up --workspace-folder "$ROOT" ${extra[@]+"${extra[@]}"})" || die "'devcontainer up' failed."
+  case "$out" in *'"outcome":"success"'*) ;; *) echo "$out" >&2; die "'devcontainer up' did not report success." ;; esac
+  dc_exec bash "$WS/scripts/dev-prepare.sh"
+  echo "Environment ready. Next steps: ./scripts/dev start | ./scripts/dev test"
+}
+
+cmd_down() {
+  local volumes=0 yes=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -v|--volumes) volumes=1 ;;
+      -y|--yes) yes=1 ;;
+      *) die "unknown option: $1" ;;
+    esac
+    shift
+  done
+  need_tools
+  if [ "$volumes" -eq 0 ]; then
+    docker compose -p "$PROJECT" -f "$COMPOSE_FILE" down --remove-orphans
+    echo "Containers of project '$PROJECT' removed; volumes kept."
+    return 0
+  fi
+  if [ "$yes" -eq 0 ]; then
+    [ -t 0 ] || die "no TTY: confirm explicitly with ./scripts/dev down --volumes --yes"
+    echo "This removes ONLY resources of project '$PROJECT': containers, volumes (including database data), network and Dev Container image."
+    read -r -p "Continue? [y/N] " ans
+    case "$ans" in y|Y|yes|YES) ;; *) echo "Cancelled."; return 0 ;; esac
+  fi
+  docker compose -p "$PROJECT" -f "$COMPOSE_FILE" down --volumes --rmi local --remove-orphans
+  echo "Resources of project '$PROJECT' removed."
+}
+
+cmd_start() {
+  need_running
+  dc_exec bash "$WS/scripts/dev-app.sh" start
+  echo "Host: $(published_url)"
+}
+
+cmd_stop() { need_running; dc_exec bash "$WS/scripts/dev-app.sh" stop; }
+cmd_status() { need_running; dc_exec bash "$WS/scripts/dev-app.sh" status; }
+
+cmd_test() {
+  need_running
+  dc_exec bash "$WS/scripts/dev-app.sh" test "$@"
+}
+
+cmd_exec() {
+  [ $# -gt 0 ] || die "give a command. Example: ./scripts/dev exec ls -la"
+  need_running
+  dc_exec "$@"
+}
+
+cmd_shell() { need_running; dc_exec bash; }
+
+cmd_logs() {
+  local target=app
+  case "${1:-}" in app|db) target="$1"; shift ;; esac
+  need_running
+  if [ "$target" = db ]; then
+    [ "$HAS_DB" = 1 ] || die "this project has no database service."
+    local args=(logs db)
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -f|--follow) args+=(--follow) ;;
+        -n|--lines) args+=(--tail "${2:?missing value for $1}"); shift ;;
+        *) die "unknown option: $1" ;;
+      esac
+      shift
+    done
+    docker compose -p "$PROJECT" -f "$COMPOSE_FILE" "${args[@]}"
+  else
+    dc_exec bash "$WS/scripts/dev-app.sh" logs "$@"
+  fi
+}
+
+@@CUSTOM_COMMANDS@@
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  up) cmd_up "$@" ;;
+  down) cmd_down "$@" ;;
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  status) cmd_status ;;
+  test) cmd_test "$@" ;;
+  exec) cmd_exec "$@" ;;
+  shell) cmd_shell ;;
+  logs) cmd_logs "$@" ;;
+@@CUSTOM_DISPATCH@@
+  -h|--help|help|"") usage ;;
+  *) echo "unknown command: $cmd" >&2; usage >&2; exit 2 ;;
+esac
