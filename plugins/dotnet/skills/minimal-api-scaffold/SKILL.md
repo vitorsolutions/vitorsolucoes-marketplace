@@ -11,8 +11,9 @@ description: >
   documentation, and versioning needs before generating code. Do NOT use this skill to modify,
   refactor, or add best practices to an EXISTING .NET project — it only creates new projects from an
   empty state. Also not the right skill for non-Minimal-API ASP.NET Core styles (MVC controllers,
-  Razor Pages) unless the user explicitly wants the Minimal API hosting model, nor for choosing
-  between architectural styles in the abstract — that's a job for the brainstorm or adr skills.
+  Razor Pages) unless the user explicitly wants the Minimal API hosting model — for MVC applications
+  with views, see mvc-scaffold — nor for choosing between architectural styles in the abstract —
+  that's a job for the brainstorm or adr skills.
 ---
 
 # Minimal API Scaffold
