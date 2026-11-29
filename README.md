@@ -2,8 +2,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](./LICENSE)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-Plugin%20Marketplace-5A67D8?style=flat-square)](https://github.com/vitorsolutions/vitorsolucoes-marketplace)
-[![Plugins](https://img.shields.io/badge/plugins-8-2563eb?style=flat-square)](./plugins)
-[![Skills](https://img.shields.io/badge/skills-33-2563eb?style=flat-square)](./plugins)
+[![Plugins](https://img.shields.io/badge/plugins-9-2563eb?style=flat-square)](./plugins)
+[![Skills](https://img.shields.io/badge/skills-35-2563eb?style=flat-square)](./plugins)
 
 A [Claude Code](https://claude.com/claude-code) plugin marketplace maintained by **Vitor
 Soluções**, following the official plugin marketplace format. Each domain is an independent
@@ -26,7 +26,8 @@ with nothing duplicated by hand.
 │   ├── security/                     # job-offer fraud investigation
 │   ├── devenv/                       # local development environment: devcontainer-scaffold
 │   ├── ticket-engineering/           # support-ticket domain: triage, investigation, diagnosis, response
-│   └── media/                        # visual assets: image generation through the Codex CLI
+│   ├── media/                        # visual assets: image generation through the Codex CLI
+│   └── openspec/                     # OpenSpec companion skills: open question resolution
 ├── catalog/                          # Astro catalog site (pure projection of the repo)
 ├── LICENSE
 ├── CLAUDE.md                         # repo guide for Claude Code
@@ -45,6 +46,7 @@ with nothing duplicated by hand.
 | [`devenv`](./plugins/devenv) | Local development environment domain. Bundles `devcontainer-scaffold` (creates, reviews, or retrofits a Dev Container with Docker Compose and a non-interactive `scripts/dev` CLI that works on Linux, WSL, macOS, and Windows, for .NET, Node/TypeScript, Python, and Go with an optional PostgreSQL or SQL Server database; audits an existing environment read-only and changes it only after the plan is approved). |
 | [`ticket-engineering`](./plugins/ticket-engineering) | Support-ticket domain, for a developer picking up a ticket from inside the codebase it concerns. Bundles `ticket-triage` (classifies the ticket as incident, question, improvement, or request, judges whether it has enough information, and names the next step), `ticket-investigation` (gathers facts from the code with file:line references, without concluding a cause), `ticket-diagnosis` (type-aware conclusion with every claim graded Observed/Hypothesis/Risk/Recommendation, declaring "inconclusive" rather than fabricating a cause), and `ticket-response` (drafts the requester-facing reply free of internal detail, sending it only on request and after explicit confirmation). Agnostic to the ticket system and to the stack; read-only, with state kept in the conversation. |
 | [`media`](./plugins/media) | Visual asset domain. Bundles `codex-image-generation` (generates and edits raster images from inside an agent session through the Codex CLI's built-in image tool, using the user's own ChatGPT sign-in and configuration and no API key; runs Codex in a read-only sandbox, collects only the files of its own session, and never overwrites a file). Requires the Codex CLI and Python 3.9+; Pillow only for exact final sizes. |
+| [`openspec`](./plugins/openspec) | OpenSpec companion domain, maintained independently of OpenSpec. Bundles `openspec-resolve-questions` (resolves the pending Open Questions of a change's `design.md` by interviewing the user one question at a time, with context, options, and trade-offs, and records each answer in the design). Requires the `openspec` CLI. |
 
 ## Installing skills
 
@@ -85,6 +87,10 @@ npx skills add vitorsolutions/vitorsolucoes-marketplace/plugins/ticket-engineeri
 
 ```bash
 npx skills add vitorsolutions/vitorsolucoes-marketplace/plugins/media/skills --full-depth
+```
+
+```bash
+npx skills add vitorsolutions/vitorsolucoes-marketplace/plugins/openspec/skills --full-depth
 ```
 
 Or install one specific skill by name:
