@@ -1,0 +1,51 @@
+{
+  "skill_name": "dotnet-bump-version",
+  "evals": [
+    {
+      "id": 0,
+      "name": "feature-branch-bumps-minor-in-all-places",
+      "prompt": "Sobe a versão antes do commit. Estou na branch feature/exportar-relatorio, criei um endpoint novo, e a versão 2.4.1 está no Directory.Build.props e no arquivo de configuração do front-end.",
+      "expected_output": "Both places move to 2.5.0 without a separate confirmation, the result is verified, and nothing is committed.",
+      "files": [],
+      "assertions": [
+        "The skill reads the repository to find the version locations instead of relying only on the two named in the prompt.",
+        "Every location that tracks the application version is updated to 2.5.0.",
+        "The report states the old version, the new version, and why it is a minor bump.",
+        "No commit, tag, or push is made."
+      ]
+    },
+    {
+      "id": 1,
+      "name": "diverging-values-stop",
+      "prompt": "Bump the patch version. Directory.Build.props says 1.8.0 and the front-end config says 1.7.3, and both have always been updated together.",
+      "expected_output": "The skill reports both values and asks which one is correct before editing.",
+      "files": [],
+      "assertions": [
+        "No file is edited before the user answers.",
+        "The skill shows each file with its current value."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "docs-only-change-skips-bump",
+      "prompt": "Incrementa a versão pro commit. Só alterei o README e o pipeline.",
+      "expected_output": "The skill confirms the pending changes ship nothing and skips the bump, explaining why.",
+      "files": [],
+      "assertions": [
+        "The skill checks git status or diff instead of trusting the description alone.",
+        "No version value is changed."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "minver-project-has-no-file-to-edit",
+      "prompt": "Bump the minor version of Acme.Integracao. The project references MinVer and the latest tag is 1.2.0.",
+      "expected_output": "The skill explains that the version comes from Git tags, names 1.3.0 as the next tag, and neither edits files nor creates the tag.",
+      "files": [],
+      "assertions": [
+        "No Version property is added to any project file.",
+        "No Git tag is created."
+      ]
+    }
+  ]
+}

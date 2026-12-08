@@ -112,6 +112,10 @@ Any new ideation/exploration skill (divergent, pre-decision) belongs to this plu
     solution's real layer names and confirms the rule scope with the user before writing anything.
     The one Clean-Architecture-focused skill in this plugin that writes to the repository; always
     validates with `dotnet build`/`dotnet test`.
+  - `dotnet-bump-version` — increments a .NET project's version in every place the repository
+    keeps it (MSBuild properties, assembly attributes, `version.json`, mirror files), choosing
+    minor or patch from the branch and the pending changes and never major unless asked. Stops on
+    inconsistent values; only edits, never commits, tags, or publishes.
 
 Any new .NET-focused skill belongs to this plugin instead of a new domain.
 
